@@ -1,0 +1,101 @@
+name: Digest
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+    inputs:
+      period:
+        description: "AM or PM"
+        required: false
+        default: "AM"
+
+jobs:
+  run-digest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SAFE_MODE: ${{ secrets.SAFE_MODE }}
+      ENABLE_LLM: ${{ secrets.ENABLE_LLM }}
+      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL }}
+      X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+      X_TRENDS_WOEID: ${{ secrets.X_TRENDS_WOEID }}
+      LOG_LEVEL: ${{ secrets.LOG_LEVEL }}
+      HTTP_TIMEOUT: ${{ secrets.HTTP_TIMEOUT }}
+      MAX_ITEMS: ${{ secrets.MAX_ITEMS }}
+      MESSAGE_MAX_LEN: ${{ secrets.MESSAGE_MAX_LEN }}
+      PROMPT_VERSION: ${{ secrets.PROMPT_VERSION }}
+      TZ_DEFAULT: ${{ secrets.TZ_DEFAULT }}
+      ACTIONS_SUBSCRIBER_NAME: ${{ secrets.ACTIONS_SUBSCRIBER_NAME }}
+      ACTIONS_TIMEZONE: ${{ secrets.ACTIONS_TIMEZONE }}
+      ACTIONS_HIDE_SOURCES: ${{ secrets.ACTIONS_HIDE_SOURCES }}
+      ACTIONS_MAX_ITEMS: ${{ secrets.ACTIONS_MAX_ITEMS }}
+      ACTIONS_ARXIV_CATEGORIES: ${{ secrets.ACTIONS_ARXIV_CATEGORIES }}
+      ACTIONS_POSITIVE_KEYWORDS: ${{ secrets.ACTIONS_POSITIVE_KEYWORDS }}
+      ACTIONS_ALLOW_SOURCES: ${{ secrets.ACTIONS_ALLOW_SOURCES }}
+      ACTIONS_ALLOW_DOMAINS: ${{ secrets.ACTIONS_ALLOW_DOMAINS }}
+      ACTIONS_DENY_DOMAINS: ${{ secrets.ACTIONS_DENY_DOMAINS }}
+      ACTIONS_ALLOW_KEYWORDS: ${{ secrets.ACTIONS_ALLOW_KEYWORDS }}
+      ACTIONS_DENY_KEYWORDS: ${{ secrets.ACTIONS_DENY_KEYWORDS }}
+      ACTIONS_ENABLE_X_TRENDS: ${{ secrets.ACTIONS_ENABLE_X_TRENDS }}
+      ACTIONS_X_WOEID: ${{ secrets.ACTIONS_X_WOEID }}
+      ACTIONS_INCLUDE_ARTICLE_URL: ${{ secrets.ACTIONS_INCLUDE_ARTICLE_URL }}
+      FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+      FEISHU_MSG_FORMAT: ${{ secrets.FEISHU_MSG_FORMAT }}
+      WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+      WECOM_WEBHOOK_MSGTYPE: ${{ secrets.WECOM_WEBHOOK_MSGTYPE }}
+      WECOM_CORPID: ${{ secrets.WECOM_CORPID }}
+      WECOM_CORPSECRET: ${{ secrets.WECOM_CORPSECRET }}
+      WECOM_AGENTID: ${{ secrets.WECOM_AGENTID }}
+      WECOM_TOUSER: ${{ secrets.WECOM_TOUSER }}
+      WECOM_TOPARTY: ${{ secrets.WECOM_TOPARTY }}
+      WECOM_TOTAG: ${{ secrets.WECOM_TOTAG }}
+      WECOM_MSGTYPE: ${{ secrets.WECOM_MSGTYPE }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      SMTP_FROM: ${{ secrets.SMTP_FROM }}
+      SMTP_TO: ${{ secrets.SMTP_TO }}
+      SMTP_USE_TLS: ${{ secrets.SMTP_USE_TLS }}
+      WECHAT_OA_APPID: ${{ secrets.WECHAT_OA_APPID }}
+      WECHAT_OA_APPSECRET: ${{ secrets.WECHAT_OA_APPSECRET }}
+      WECHAT_OA_AUTHOR: ${{ secrets.WECHAT_OA_AUTHOR }}
+      WECHAT_OA_TITLE_PREFIX: ${{ secrets.WECHAT_OA_TITLE_PREFIX }}
+      WECHAT_OA_THUMB_MEDIA_ID: ${{ secrets.WECHAT_OA_THUMB_MEDIA_ID }}
+      WECHAT_OA_COVER_IMAGE_PATH: ${{ secrets.WECHAT_OA_COVER_IMAGE_PATH }}
+      WECHAT_OA_NEED_OPEN_COMMENT: ${{ secrets.WECHAT_OA_NEED_OPEN_COMMENT }}
+      WECHAT_OA_ONLY_FANS_CAN_COMMENT: ${{ secrets.WECHAT_OA_ONLY_FANS_CAN_COMMENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Determine period
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "PERIOD=${{ inputs.period }}" >> $GITHUB_ENV
+          elif [ "${{ github.event.schedule }}" = "0 0 * * *" ]; then
+            echo "PERIOD=AM" >> $GITHUB_ENV
+          else
+            echo "PERIOD=PM" >> $GITHUB_ENV
+          fi
+      - name: Run digest
+        run: python -m src.main --mode actions --period $PERIOD
+      - name: Commit digests
+        run: |
+          git config user.name "ai-digest-bot"
+          git config user.email "ai-digest-bot@example.com"
+          if [ -n "$(git status --porcelain digests)" ]; then
+            git add digests
+            git commit -m "Update digests ($PERIOD)"
+            git push
+          else
+            echo "No digest changes"
+          fi

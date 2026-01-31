@@ -1,0 +1,15 @@
+version: "3.8"
+services:
+  ai-digest:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: ai-digest
+    environment:
+      - SAFE_MODE=true
+      - ENABLE_LLM=false
+    volumes:
+      - ../data:/app/data
+      - ../digests:/app/digests
+      - ../config:/app/config
+    restart: unless-stopped
